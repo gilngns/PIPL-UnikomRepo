@@ -1,0 +1,17 @@
+{
+  "name": "unikom-repo-api",
+  "version": "1.0.0",
+  "description": "REST API wrapper untuk Repository UNIKOM (EPrints) - live fetch, non-statis",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^4.19.2",
+    "fast-xml-parser": "^4.4.1",
+    "node-fetch": "^3.3.2"
+  }
+}
