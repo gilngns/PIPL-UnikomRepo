@@ -1,8 +1,3 @@
-// ai.js — ekstraksi topik & klaster judul pakai SumoPod (OpenAI-compatible).
-// Set di .env:
-//   AI_API_KEY=sk-xxxx
-//   AI_BASE_URL=https://ai.sumopod.com/v1
-//   AI_MODEL=gpt-4o-mini
 import fetch from "node-fetch";
 
 const KEY = process.env.AI_API_KEY || "";
@@ -11,9 +6,7 @@ const MODEL = process.env.AI_MODEL || "gpt-4o-mini";
 
 function requireKey() {
   if (!KEY) {
-    throw new Error(
-      "AI_API_KEY belum di-set. Buat file .env berisi AI_API_KEY=sk-xxxx (SumoPod)"
-    );
+    throw new Error("AI_API_KEY belum di-set.");
   }
 }
 
@@ -26,8 +19,6 @@ async function fetchWithRetry(url, opts, tries = 3) {
   }
 }
 
-// Klaster kumpulan judul jadi topik penelitian.
-// Return: { clusters:[{topic,field,count,titles:[{eprintid,title,year}]}], total, mode }
 export async function clusterTitles(items) {
   requireKey();
 
@@ -35,8 +26,7 @@ export async function clusterTitles(items) {
     .filter((it) => it.title)
     .map((it) => ({ id: it.eprintid, t: it.title, y: it.year }));
 
-  const system =
-    "Kamu analis riset akademik. Kamu mengelompokkan judul tugas akhir mahasiswa ke topik penelitian yang bermakna. Balas HANYA JSON valid, tanpa markdown.";
+  const system = "Kamu analis riset akademik. Kamu mengelompokkan judul tugas akhir mahasiswa ke topik penelitian yang bermakna. Balas HANYA JSON valid, tanpa markdown.";
   const user = `Kelompokkan judul-judul berikut (bahasa Indonesia) ke dalam 8-20 TOPIK PENELITIAN yang jelas dan tidak tumpang tindih.
 Setiap judul masuk ke TEPAT SATU topik. Beri tiap klaster: "topic" (nama singkat), "field" (bidang besar: "Rekayasa Perangkat Lunak","Data Science/AI","Jaringan & Keamanan","Sistem Informasi","Multimedia","Mobile","Manajemen & Bisnis","Lainnya"), dan "ids" (array id judul).
 
@@ -96,7 +86,6 @@ ${JSON.stringify(compact)}`;
   return { clusters, total: items.length, mode: "ai" };
 }
 
-// Fallback tanpa AI: klaster kasar pakai kata kunci.
 export function clusterByKeyword(items) {
   const RULES = [
     ["Sistem Informasi", /sistem informasi|aplikasi|web|website|e-?commerce|penjualan|inventor|pengelolaan|monitoring/i],
@@ -124,19 +113,15 @@ export function clusterByKeyword(items) {
   return { clusters, total: items.length, mode: "keyword" };
 }
 
-// Evaluasi ide kasar mahasiswa terhadap sekumpulan judul (semantic search).
-// Return: { similarity_score, similar_titles: [{title, year, eprintid}], verdict }
 export async function evaluateIdea(idea, items) {
   requireKey();
 
-  // Ambil maksimal 100 judul untuk hemat token & hindari rate limit.
   const compact = items
     .filter((it) => it.title)
     .slice(0, 100)
     .map((it) => ({ id: it.eprintid, t: it.title, y: it.year }));
 
-  const system =
-    "Kamu asisten akademik yang asik dan gaul. Kamu bertugas membandingkan ide skripsi mahasiswa dengan judul-judul sebelumnya. Balas HANYA JSON valid, tanpa markdown.";
+  const system = "Kamu asisten akademik yang asik dan gaul. Kamu bertugas membandingkan ide skripsi mahasiswa dengan judul-judul sebelumnya. Balas HANYA JSON valid, tanpa markdown.";
   
   const user = `Ini ide skripsi gue: "${idea}"
 
@@ -164,7 +149,7 @@ ${JSON.stringify(compact)}`;
         { role: "system", content: system },
         { role: "user", content: user },
       ],
-      temperature: 0.4,
+      temperature: 0.0,
       response_format: { type: "json_object" },
     }),
   });
