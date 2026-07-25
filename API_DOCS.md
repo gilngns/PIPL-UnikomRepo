@@ -1,120 +1,150 @@
-# 📚 UNIKOM Repository Backend API Documentation
+# 📚 PIPL Unikom Repo - Dokumentasi API
 
-Sistem ini berjalan 100% sebagai RESTful API (*Headless Backend*). Anda bebas menggunakan data-data ini untuk diolah dan ditampilkan di *frontend* (React, Next.js, Vue, dll).
+Selamat datang di dokumentasi API PIPL Unikom Repo! Dokumen ini dirancang **khusus untuk Frontend Developer** agar gampang dipahami, lengkap dengan contoh *Request* & *Response*.
 
-**Base URL**: `http://localhost:3000`
+**Base URL:** `http://localhost:3001/api`
 
 ---
 
-## 🔐 1. Autentikasi (User Login & Register)
+## 🔐 1. Authentication (Otentikasi)
 
-### A. Registrasi User
-Mendaftarkan akun baru.
-- **URL**: `/api/auth/register`
-- **Method**: `POST`
-- **Body** (JSON):
+*(Semua response token menggunakan JWT yang kedaluwarsa dalam 7 hari. Token ini digunakan di endpoint yang memiliki label 🔒)*
+
+### 1.1 Register Mahasiswa
+**POST** `/auth/register`
+- **Body (JSON):**
   ```json
   {
-    "name": "Gilang",
-    "email": "gilang@unikom.id",
+    "name": "Budi Santoso",
+    "email": "budi@mhs.unikom.ac.id",
     "password": "rahasia123"
   }
   ```
-- **Response Sukses**: `200 OK` (mengembalikan JSON data user beserta `token` JWT).
-
-### B. Login User
-Masuk ke dalam sistem untuk mendapatkan akses token JWT.
-- **URL**: `/api/auth/login`
-- **Method**: `POST`
-- **Body** (JSON):
+- **Response (200 OK):**
   ```json
   {
-    "email": "gilang@unikom.id",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5...",
+    "user": { "id": 1, "name": "Budi Santoso", "email": "budi@mhs.unikom.ac.id", "role": "mahasiswa" }
+  }
+  ```
+
+### 1.2 Login
+**POST** `/auth/login`
+- **Body (JSON):**
+  ```json
+  {
+    "email": "budi@mhs.unikom.ac.id",
     "password": "rahasia123"
   }
   ```
-- **Response Sukses**: `200 OK` (mengembalikan JWT pada parameter `token`).
-
-### C. Cek Profil / Token (Proteksi)
-Mengecek apakah token masih valid dan memuat data user login.
-- **URL**: `/api/auth/me`
-- **Method**: `GET`
-- **Headers**: 
-  - `Authorization`: `Bearer <token_jwt_anda>`
-- **Response Sukses**: Mengembalikan data user yang login.
+- **Response (200 OK):** *(Sama seperti format response register di atas)*
 
 ---
 
-## 🤖 2. Kecerdasan Buatan (AI) & Skripsi
+## 🌐 2. Public Endpoints (Data Skripsi & AI)
 
-### A. Semantic Search Ide Skripsi (Protected)
-Membandingkan ide skripsi dari *user* dengan data ribuan skripsi terdahulu menggunakan AI dan algoritma *Retrieval-Augmented Generation* (RAG). **Wajib Login.**
-- **URL**: `/api/check-idea`
-- **Method**: `POST`
-- **Headers**: 
-  - `Authorization`: `Bearer <token_jwt_anda>`
-- **Body** (JSON):
+### 2.1 Cari Skripsi (Search)
+**GET** `/search?q=sistem pakar&limit=50`
+Mencari skripsi berdasarkan judul, abstrak, dan penulis (Bisa gabungan data EPrints & Input Manual).
+- **Response (200 OK):**
   ```json
   {
-    "idea": "bikin robot untuk penyiraman padi otomatis"
+    "q": "sistem pakar",
+    "count": 5,
+    "mode": "native",
+    "results": [
+      {
+        "eprintid": 12345,
+        "title": "Sistem Pakar Diagnosa Penyakit",
+        "year": "2023",
+        "source": "eprints" // source bisa "eprints" atau "manual"
+      }
+    ]
   }
   ```
-- **Response Sukses**: 
+
+### 2.2 Lihat Detail Skripsi
+**GET** `/record/:id`
+Menampilkan metadata lengkap dari EPrints atau Manual. 
+- *Catatan: `:id` bisa berupa angka (`12345`) untuk eprints, atau teks `manual-1` untuk data input manual.*
+
+### 2.3 Streaming / Download PDF (Penting untuk UI!)
+**GET** `/record/:id/pdf`
+Endpoint ini **TIDAK** mengembalikan JSON. Endpoint ini me-return format **binary/PDF langsung**.
+- **Cara Pakai di Frontend:** Langsung masukkan ke URL iframe atau tag A.
+  ```html
+  <a href="http://localhost:3001/api/record/12345/pdf" target="_blank">Buka PDF</a>
+  <!-- atau -->
+  <iframe src="http://localhost:3001/api/record/12345/pdf"></iframe>
+  ```
+
+### 2.4 Tren Topik Penelitian (AI)
+**GET** `/trends?refresh=1`
+Mengelompokkan ribuan judul skripsi ke dalam kategori/klaster menggunakan sistem AI dan Keyword.
+- *Tambahkan query `?refresh=1` jika ingin membypass sistem cache.*
+- **Response (200 OK):** Mengembalikan array `clusters` yang berisi topik, hitungan (*count*), dan list judul di dalamnya.
+
+### 2.5 Cek Ide Skripsi (AI) 🔒
+**POST** `/check-idea` 
+*Headers Wajib:* `Authorization: Bearer <token_dari_login>`
+- **Body (JSON):**
   ```json
   {
-    "similarity_score": 30,
-    "similar_titles": [...],
-    "verdict": "Saran santai dari AI..."
+    "idea": "Bikin sistem pakar deteksi penyakit lele pakai IoT"
   }
   ```
-- *Catatan: Proses ini otomatis menyimpan history ke database.*
+- **Response (200 OK):**
+  ```json
+  {
+    "similarity_score": 45,
+    "verdict": "Ide lu cukup unik! Belum banyak yang bahas IoT lele. Coba ambil celah ini...",
+    "similar_titles": [
+      { "eprintid": 123, "title": "Sistem Pakar Penyakit Ikan Mas", "year": "2021" }
+    ]
+  }
+  ```
+> ⏳ **Perhatian untuk Frontend:** Endpoint ini butuh waktu beberapa detik karena memanggil OpenAI. **Wajib pasang animasi Loading/Spinner di UI!**
 
-### B. History Pencarian User (Protected)
-Melihat riwayat ide skripsi apa saja yang pernah dikonsultasikan oleh user yang bersangkutan beserta skor dan komentar AI.
-- **URL**: `/api/history`
-- **Method**: `GET`
-- **Headers**: 
-  - `Authorization`: `Bearer <token_jwt_anda>`
-- **Response Sukses**: Array berisi riwayat konsultasi skripsi.
-
-### C. Trend Topik Penelitian 
-Menarik tren penelitian kampus berdasarkan pengelompokan kata kunci / klasterisasi dari seluruh dataset repositori lokal.
-- **URL**: `/api/trends`
-- **Method**: `GET`
-- **Response Sukses**: Mengembalikan *clusters* / tren topik terhangat.
-
----
-
-## 🏛 3. Konektor Repository UNIKOM (EPrints OAI-PMH)
-Endpoint ini menarik data secara *live* dari Repository kampus.
-
-### A. Pencarian Skripsi Native
-Mencari judul, penulis, dan subjek secara langsung ke mesin eprints kampus.
-- **URL**: `/api/search?q=keyword&limit=50`
-- **Method**: `GET`
-- **Response**: List dari item skripsi yang cocok.
-
-### B. Ambil Detail 1 Skripsi
-Membaca metadata dari satu skripsi/jurnal berdasarkan OAI ID atau eprint ID.
-- **URL**: `/api/record/:id` (Contoh: `/api/record/70962`)
-- **Method**: `GET`
-
-### C. Daftar File Dokumen (PDF)
-Mengambil daftar link file (seperti PDF Bab 1, Bab 2, dst.) milik sebuah skripsi.
-- **URL**: `/api/record/:id/files` (Contoh: `/api/record/70962/files`)
-- **Method**: `GET`
-
-### D. Buka/Stream File PDF
-Secara ajaib menarik dokumen PDF dari server kampus dan menampilkannya (*bypass CORS* / *Proxy*).
-- **URL**: `/api/record/:id/pdf`
-- **Method**: `GET`
-- **Hasil**: Langsung stream file PDF ke browser.
-
-### E. Ambil Semua Data / Harvest
-Menarik semua judul skripsi per halaman. Cocok digunakan jika ingin membangun UI tabel data skripsi lengkap.
-- **URL**: `/api/records?set=&from=&until=&token=`
-- **Method**: `GET`
+### 2.6 Riwayat Cek Ide 🔒
+**GET** `/history`
+*Headers Wajib:* `Authorization: Bearer <token_dari_login>`
+Menampilkan histori (riwayat) ide yang pernah dicek oleh mahasiswa yang sedang login.
 
 ---
 
-> **Catatan Developer**: Backend menggunakan SQLite (`data/database.sqlite`) untuk manajemen user & history. Sementara data repository akan di-cache secara otomatis pertama kali menyala ke dalam file `data/all_titles.json` untuk kecepatan AI Search.
+## 🛠 3. Admin Endpoints (Dashboard Admin)
+
+*(Semua endpoint di bawah ini WAJIB pakai `Authorization: Bearer <token>` dan User harus punya role `"admin"`)*
+
+### 3.1 Statistik Dashboard 🔒
+**GET** `/admin/stats`
+Mengembalikan total user, admin, dan total input manual.
+
+### 3.2 Kelola Data Skripsi Manual 🔒
+Digunakan oleh admin untuk menambah/mengubah koleksi skripsi secara manual.
+- **GET** `/admin/theses?q=keyword&page=1&limit=20` (List data skripsi manual)
+- **POST** `/admin/theses` (Tambah data manual)
+  ```json
+  { "title": "Judul Skripsi", "year": "2023", "author": "Budi" }
+  ```
+- **PUT** `/admin/theses/:id` (Update data manual)
+- **DELETE** `/admin/theses/:id` (Hapus data manual)
+
+### 3.3 Import CSV (Bulk Upload) 🔒
+**POST** `/admin/theses/import`
+*Headers:* `Content-Type: multipart/form-data`
+Digunakan jika admin ingin mengunggah puluhan skripsi sekaligus via Excel/CSV.
+- **Form Data:** 
+  - `file`: File CSV (Kolom wajib ada: `title`. Opsional: `author`, `year`, `abstract`, `keywords`).
+
+### 3.4 Kelola User / Jadikan Admin 🔒
+- **GET** `/admin/users?q=keyword&page=1` (List semua user)
+- **PATCH** `/admin/users/:id/role` (Ubah role user biasa jadi admin)
+  ```json
+  { "role": "admin" }
+  ```
+
+---
+💡 **Catatan Tambahan untuk Frontend Developer:**
+1. Apabila mendapat HTTP Status `503 Service Unavailable` dengan pesan *"Sistem sedang sinkronisasi awal"*, itu artinya Backend sedang men-download data EPrints pertama kali. Tampilkan pesan *"Mohon tunggu 1-2 menit, sistem sedang sinkronisasi"* di layar.
+2. Selalu gunakan block `try...catch` dan pastikan membaca respons error di `error.response.data.error` (jika menggunakan Axios).
